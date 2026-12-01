@@ -180,7 +180,7 @@ export default function AdminChatSession() {
                   senderId: normalizedSenderId, // 🎯 FIXED: Standardized local key
                   content: msg.content,
                   attachmentUrl: msg.attachmentUrl,
-                  isRead: 1,
+                  isRead: msg.isRead === true || msg.isRead === 1 || msg.isRead === 'true' ? 1 : 0,
                   isSyncedToServer: 1,
                   createdAt: msg.createdAt
                 });
@@ -258,7 +258,7 @@ export default function AdminChatSession() {
           senderId: 'admin',
           content,
           attachmentUrl: String(orderImageUrlParam || '').trim() || null,
-          isRead: 1,
+          isRead: 0,
           isSyncedToServer: 1,
           createdAt,
         }).catch(() => {});
@@ -315,7 +315,7 @@ export default function AdminChatSession() {
         senderId: 'admin', 
         content: networkPayloadData.content,
         attachmentUrl: imageUri || null, 
-        isRead: 1,
+        isRead: 0,
         isSyncedToServer: 0,
         createdAt: networkPayloadData.createdAt
       });
@@ -391,19 +391,26 @@ export default function AdminChatSession() {
         <View style={styles.headerInfo}>
           <Text style={styles.headerLabel}>SUPPORT DIALOG</Text>
           <Text style={styles.userName}>{resolvedName.toUpperCase()}</Text>
-          <Text style={[
-            styles.presenceText,
-            peerPresence?.isOnline && styles.presenceOnline,
-            peerPresence?.isTyping && styles.presenceTyping,
-          ]}>
-            {peerPresence?.isTyping
-              ? 'TYPING…'
-              : peerPresence?.isOnline
-                ? 'ONLINE'
-                : peerPresence?.lastSeenAt
-                  ? `LAST SEEN ${new Date(peerPresence.lastSeenAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                  : 'OFFLINE'}
-          </Text>
+          <View style={styles.presenceRow}>
+            <View style={[
+              styles.presenceDot,
+              peerPresence?.isOnline && styles.presenceDotOnline,
+              peerPresence?.isTyping && styles.presenceDotTyping,
+            ]} />
+            <Text style={[
+              styles.presenceText,
+              peerPresence?.isOnline && styles.presenceOnline,
+              peerPresence?.isTyping && styles.presenceTyping,
+            ]}>
+              {peerPresence?.isTyping
+                ? 'TYPING…'
+                : peerPresence?.isOnline
+                  ? 'ONLINE'
+                  : peerPresence?.lastSeenAt
+                    ? `LAST SEEN ${new Date(peerPresence.lastSeenAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    : 'OFFLINE'}
+            </Text>
+          </View>
         </View>
         <TouchableOpacity style={styles.headerAction}>
           <Ionicons name="ellipsis-vertical" size={20} color="#000" />
@@ -460,6 +467,7 @@ export default function AdminChatSession() {
           // AND your system backend Postgres user row UUID footprint synchronously!
           // This keeps your replies anchored securely on the right-hand side during all network updates!
           const isMine = item.senderId === 'admin' || item.senderId === 'd7569fa1-6f6a-404a-9978-b742a5c5bc36';
+          const messageIsRead = item.isRead === true || item.isRead === 1 || item.isRead === 'true';
           
           return (
             <View style={[styles.msgWrapper, isMine ? { alignItems: 'flex-end' } : { alignItems: 'flex-start' }]}>
@@ -473,9 +481,16 @@ export default function AdminChatSession() {
                   <Text style={isMine ? styles.myText : styles.theirText}>{item.content}</Text>
                 ) : null}
               </View>
-              <Text style={[styles.timestamp, isMine ? { marginRight: 4 } : { marginLeft: 4 }]}>
-                {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </Text>
+              <View style={[styles.timestampRow, isMine ? styles.timestampRowMine : styles.timestampRowCustomer]}>
+                <Text style={[styles.timestamp, isMine ? { marginRight: 4 } : { marginLeft: 4 }]}>
+                  {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+                {isMine && (
+                  <Text style={[styles.messageReceipt, messageIsRead && styles.messageReceiptRead]}>
+                    {messageIsRead ? 'Read' : 'Sent'}
+                  </Text>
+                )}
+              </View>
             </View>
           );
         }}
@@ -539,7 +554,11 @@ const styles = StyleSheet.create({
   headerInfo: { flex: 1, alignItems: 'center' },
   headerLabel: { fontSize: 9, fontWeight: '800', color: '#BBB', letterSpacing: 2, marginBottom: 2 },
   userName: { fontSize: 13, fontWeight: '900', color: '#000', letterSpacing: 1 },
-  presenceText: { marginTop: 3, fontSize: 10, fontWeight: '700', color: '#9CA3AF' },
+  presenceText: { fontSize: 10, fontWeight: '700', color: '#9CA3AF' },
+  presenceRow: { marginTop: 3, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  presenceDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#9CA3AF' },
+  presenceDotOnline: { backgroundColor: '#16A34A' },
+  presenceDotTyping: { backgroundColor: '#2563EB' },
   presenceOnline: { color: '#16A34A' },
   presenceTyping: { color: '#2563EB' },
   typingIndicator: {
@@ -615,10 +634,14 @@ const styles = StyleSheet.create({
   timestamp: { 
     fontSize: 9, 
     color: '#999999', 
-    marginTop: 5, 
     fontWeight: '600',
     letterSpacing: 0.5
   },
+  timestampRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 },
+  timestampRowMine: { justifyContent: 'flex-end' },
+  timestampRowCustomer: { justifyContent: 'flex-start' },
+  messageReceipt: { fontSize: 9, color: '#999999', fontWeight: '600' },
+  messageReceiptRead: { color: '#16A34A' },
   
  inputRow: {
   flexDirection: 'row',

@@ -1,6 +1,7 @@
 // Contexts/BadgeContext.tsx -> Unified Dynamic Badge Hub
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { OneSignal, NotificationWillDisplayEvent } from 'react-native-onesignal';
+import { usePathname } from 'expo-router';
 
 type BadgeContextType = {
   adminOrdersBadge: number;
@@ -14,9 +15,17 @@ type BadgeContextType = {
 const BadgeContext = createContext<BadgeContextType | null>(null);
 
 export function BadgeProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [adminOrdersBadge, setAdminOrdersBadge] = useState(0);
   const [userChatBadge, setUserChatBadge] = useState(0);
   const [delivererOrdersBadge, setDelivererOrdersBadge] = useState(0);
+
+  useEffect(() => {
+    const [route, conversationId] = pathname.split('/').filter(Boolean);
+    if (route === 'chat' && conversationId) {
+      OneSignal.Notifications.removeGroupedNotifications(conversationId);
+    }
+  }, [pathname]);
 
   useEffect(() => {
     // 🎯 THE ONESIGNAL PUSH INTERCEPTOR EVENT LISTENER
@@ -26,6 +35,15 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
       const rawData: any = payload.additionalData;
       
       console.log("🛰️ Unified Badge System Intercepted Push Payload:", JSON.stringify(rawData));
+
+      if (rawData?.type === 'CHAT') {
+        const activeConversationId = pathname.split('/').filter(Boolean).pop();
+        if (activeConversationId && activeConversationId === String(rawData.conversationId || '')) {
+          event.preventDefault();
+          return;
+        }
+        setUserChatBadge(prev => prev + 1);
+      }
 
       // Route A: Admin Order Placed Signal
       if (rawData?.type === 'NEW_ORDER_ADMIN') {
@@ -48,7 +66,7 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
     return () => {
       OneSignal.Notifications.removeEventListener('foregroundWillDisplay', handleIncomingNotification);
     };
-  }, []);
+  }, [pathname]);
 
   const clearAdminOrders = () => setAdminOrdersBadge(0);
   const clearUserChat = () => setUserChatBadge(0);
