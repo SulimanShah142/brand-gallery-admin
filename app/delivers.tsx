@@ -3,7 +3,6 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, 
   Alert, ActivityIndicator, ScrollView, Platform , KeyboardAvoidingView
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '@/lib/config'
 
@@ -11,6 +10,9 @@ export default function DeliversAndSellers() {
  const [delRole, setDelRole] = useState<'deliverer' | 'packager'>('deliverer');
   const [loading, setLoading] = useState(false);
   const [deliverers, setDeliverers] = useState<any[]>([]);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // 🎯 TRANSLATOR METHOD FOR RTL ENVIRONMENT INDEX COUNT HOOKS
 
@@ -25,24 +27,34 @@ export default function DeliversAndSellers() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [secureTextEntryActive, setSecureTextEntryActive] = useState(true);
 
-  useEffect(() => {
-    fetchDeliverers();
-  }, []);
-
-  const fetchDeliverers = async () => {
+  const fetchDeliverers = useCallback(async () => {
+    setListLoading(true);
+    setListError(null);
     try {
       const res = await fetch(`${API_URL}/api/admin/deliverers`);
-      if (res.ok) {
-        const data = await res.json();
-        setDeliverers(data || []);
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || `Could not load fleet (${res.status}).`);
       }
-    } catch (e) {
-      console.error("Failed to fetch deliverers", e);
+      if (!Array.isArray(data)) {
+        throw new Error("The server returned an invalid fleet list.");
+      }
+      setDeliverers(data);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not load fleet.";
+      setListError(message);
+      console.error("Failed to fetch deliverers", error);
+    } finally {
+      setListLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void fetchDeliverers();
+  }, [fetchDeliverers]);
 
   const handleCreateOrUpdateDeliverer = async () => {
-    if (!delEmail || !delName || !delPhone || (!editingId && !delPass)) {
+    if (!delEmail || !delName || (!editingId && (!delPhone || !delPass))) {
       return Alert.alert("Error", "Please fill in all required operational fields.");
     }
     
@@ -59,23 +71,30 @@ export default function DeliversAndSellers() {
   name: delName,
   email: delEmail.toLowerCase().trim(),
   password: delPass || undefined,
-  phoneNumber: delPhone,
+  phoneNumber: delPhone.trim() || null,
   vehicleType: delVehicle,
   role: delRole, // ✅ NEW FIELD
 })
       });
       
-      const result = await res.json();
+      const result = await res.json().catch(() => null);
 
       if (res.ok) {
+        const savedRecord = editingId ? result?.deliverer : result;
+        if (!savedRecord?.id) {
+          throw new Error("The server did not confirm the saved staff record.");
+        }
+        setDeliverers(current => editingId
+          ? current.map(item => item.id === savedRecord.id ? savedRecord : item)
+          : [savedRecord, ...current]);
         Alert.alert("Success", editingId ? "Deliverer details modified!" : "Deliverer account created!");
         resetForm();
-        fetchDeliverers();
+        await fetchDeliverers();
       } else {
-        Alert.alert("Error", result.error || "Could not complete data sync transaction.");
+        Alert.alert("Error", result?.error || "Could not complete data sync transaction.");
       }
-    } catch (e) {
-      Alert.alert("Error", "Server unreachable. Verify local endpoints.");
+    } catch (error) {
+      Alert.alert("Error", error instanceof Error ? error.message : "Server unreachable. Verify local endpoints.");
     } finally {
       setLoading(false);
     }
@@ -87,7 +106,7 @@ export default function DeliversAndSellers() {
     setDelEmail(item.email || '');
     setDelPhone(item.phoneNumber || '');
     setDelRole(item.role || 'deliverer');
-    setDelVehicle(item.vehicleType || 'Motorcycle');
+    setDelVehicle(item.vehicleType || item.vehicle_type || 'Motorcycle');
     setDelPass(''); // Clear password box so it only changes if type characters are added
   };
 
@@ -98,14 +117,29 @@ export default function DeliversAndSellers() {
     setDelPhone('');
     setDelPass('');
     setDelVehicle('Motorcycle');
+    setDelRole('deliverer');
   };
 
   const deleteDeliverer = (id: string) => {
-    Alert.alert("Delete", "Are you sure you want to deactivate this fleet operator?", [
+    Alert.alert("Delete staff record", "This permanently deletes the staff account and clears any order assignments linked to it. Continue?", [
       { text: "Cancel", style: "cancel" },
       { text: "Yes", style: "destructive", onPress: async () => {
-          const res = await fetch(`${API_URL}/api/admin/deliverers/${id}`, { method: 'DELETE' });
-          if (res.ok) fetchDeliverers();
+          setDeletingId(id);
+          try {
+            const res = await fetch(`${API_URL}/api/admin/deliverers/${id}`, { method: 'DELETE' });
+            const result = await res.json().catch(() => null);
+            if (!res.ok) {
+              throw new Error(result?.error || `Could not delete staff record (${res.status}).`);
+            }
+            setDeliverers(current => current.filter(item => item.id !== id));
+            if (editingId === id) resetForm();
+            await fetchDeliverers();
+            Alert.alert("Deleted", "The staff record was deleted.");
+          } catch (error) {
+            Alert.alert("Delete failed", error instanceof Error ? error.message : "Could not delete staff record.");
+          } finally {
+            setDeletingId(null);
+          }
       }}
     ]);
   };
@@ -210,6 +244,18 @@ return (
       </Text>
 
       {/* LIST */}
+      {listLoading ? <ActivityIndicator style={styles.listStatus} color="#111" /> : null}
+      {listError ? (
+        <View style={styles.listError}>
+          <Text style={styles.listErrorText}>{listError}</Text>
+          <TouchableOpacity onPress={fetchDeliverers} accessibilityRole="button">
+            <Text style={styles.retryText}>RETRY</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+      {!listLoading && !listError && deliverers.length === 0 ? (
+        <Text style={styles.emptyText}>No staff records found.</Text>
+      ) : null}
       {deliverers.map(item => (
         <View key={item.id} style={styles.delivererCard}>
           <View style={styles.delInfo}>
@@ -227,9 +273,6 @@ return (
   ROLE: {(item.role || 'deliverer').toUpperCase()}
 </Text>
               <Text style={styles.delDetail}>
-                {/* 🎯 THE SAFE CASCADE PROPERTY FIX: 
-                    Safely targets both property naming models, falling back to 'MOTORCYCLE' 
-                    automatically instead of outputting an undefined string text leak onto the screen! */}
                 {item.phoneNumber || item.phone_number || '--'} • {String(item.vehicleType || item.vehicle_type || 'Motorcycle').toUpperCase()}
               </Text>
             </View>
@@ -241,8 +284,15 @@ return (
               <Ionicons name="create-outline" size={20} />
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => deleteDeliverer(item.id)}>
-              <Ionicons name="trash-outline" size={20} color="#FF3B30" />
+            <TouchableOpacity
+              onPress={() => deleteDeliverer(item.id)}
+              disabled={deletingId === item.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${item.name || 'staff member'}`}
+            >
+              {deletingId === item.id
+                ? <ActivityIndicator size="small" color="#FF3B30" />
+                : <Ionicons name="trash-outline" size={20} color="#FF3B30" />}
             </TouchableOpacity>
           </View>
         </View>
@@ -640,5 +690,30 @@ const styles = StyleSheet.create({
     gap: 12,
 
     paddingLeft: 8,
+  },
+  listStatus: {
+    marginVertical: 18,
+  },
+  listError: {
+    padding: 14,
+    marginBottom: 12,
+    borderRadius: 12,
+    backgroundColor: '#FFF1F0',
+  },
+  listErrorText: {
+    color: '#B42318',
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  retryText: {
+    color: '#111',
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  emptyText: {
+    color: '#777',
+    fontSize: 13,
+    paddingVertical: 16,
+    textAlign: 'center',
   },
 });

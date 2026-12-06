@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet, Image, ActivityIndicator,KeyboardAvoidingView, Platform, Pressable , TouchableOpacity, Alert, TextInput, Modal, Linking } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import UnifiedMap from '@/components/UnifiedMap';
 import { API_URL } from '@/lib/config';
+import ProductImageViewer from '@/components/ProductImageViewer';
 
 
 
@@ -158,6 +159,7 @@ const [reasonText, setReasonText] = useState('');
   const [openingChat, setOpeningChat] = useState(false);
   const [quantityUpdatingId, setQuantityUpdatingId] = useState<string | null>(null);
 const [selectedProductItem, setSelectedProductItem] = useState<any>(null);
+const [imageViewerUri, setImageViewerUri] = useState<string | null>(null);
 const [productDetails, setProductDetails] = useState<any>(null);
 const [productDetailsLoading, setProductDetailsLoading] = useState(false);
 const [productDetailsError, setProductDetailsError] = useState(false);
@@ -983,9 +985,10 @@ const isRefundJob =
           <View key={`item-${item.id}`} style={styles.itemRow}>
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel={`View details for ${item.productName || item.name || 'ordered product'}`}
-              onPress={() => openProductDetails(item)}
+              accessibilityLabel={`Zoom ${item.productName || item.name || 'ordered product'} image`}
+              onPress={() => setImageViewerUri(item.productImage || item.imageUrl || null)}
               activeOpacity={0.8}
+              disabled={!item.productImage && !item.imageUrl}
             >
               <Image
                 source={{ uri: item.productImage || item.imageUrl }}
@@ -1056,6 +1059,14 @@ const isRefundJob =
                 </TouchableOpacity>
                 <Text style={{ marginLeft: 8, color: '#6B7280', fontSize: 11, fontWeight: '700' }}>QTY</Text>
               </View>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => openProductDetails(item)}
+                style={styles.viewProductButton}
+              >
+                <Ionicons name="information-circle-outline" size={14} color="#FFFFFF" />
+                <Text style={styles.viewProductButtonText}>PRODUCT DETAILS</Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
                 onPress={() => viewProductInCatalog(item)}
@@ -1940,6 +1951,11 @@ const isRefundJob =
     </View>
   </KeyboardAvoidingView>
 </Modal>
+<ProductImageViewer
+  visible={Boolean(imageViewerUri)}
+  imageUri={imageViewerUri}
+  onClose={() => setImageViewerUri(null)}
+/>
   </View>
 );
 }

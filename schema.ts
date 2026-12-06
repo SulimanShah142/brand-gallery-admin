@@ -1154,10 +1154,10 @@ export const orders = pgTable("orders", {
   // =========================================================
 
   delivererId: uuid("deliverer_id")
-    .references(() => deliverers.id),
+    .references(() => deliverers.id, { onDelete: "set null" }),
 
   packagerId: uuid("packager_id")
-    .references(() => deliverers.id),
+    .references(() => deliverers.id, { onDelete: "set null" }),
 
   shippingFee: numeric("shipping_fee", {
     precision: 10,
@@ -1346,6 +1346,7 @@ export const deliverers = pgTable("deliverers", {
   password: text("password").notNull(),
 
   phoneNumber: text("phone_number"),
+  vehicleType: text("vehicle_type").default("Motorcycle"),
 
   // ✅ NEW ROLE SYSTEM
   role: text("role").notNull().default("deliverer"), 
