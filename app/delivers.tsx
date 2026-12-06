@@ -21,7 +21,6 @@ export default function DeliversAndSellers() {
   const [delEmail, setDelEmail] = useState('');
   const [delPass, setDelPass] = useState('');
   const [delPhone, setDelPhone] = useState('');
-  const [delVehicle, setDelVehicle] = useState('Motorcycle');
 
   // 🎯 EDIT MODE CONTROLLER BUCKETS
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -72,7 +71,6 @@ export default function DeliversAndSellers() {
   email: delEmail.toLowerCase().trim(),
   password: delPass || undefined,
   phoneNumber: delPhone.trim() || null,
-  vehicleType: delVehicle,
   role: delRole, // ✅ NEW FIELD
 })
       });
@@ -106,7 +104,6 @@ export default function DeliversAndSellers() {
     setDelEmail(item.email || '');
     setDelPhone(item.phoneNumber || '');
     setDelRole(item.role || 'deliverer');
-    setDelVehicle(item.vehicleType || item.vehicle_type || 'Motorcycle');
     setDelPass(''); // Clear password box so it only changes if type characters are added
   };
 
@@ -116,7 +113,6 @@ export default function DeliversAndSellers() {
     setDelEmail('');
     setDelPhone('');
     setDelPass('');
-    setDelVehicle('Motorcycle');
     setDelRole('deliverer');
   };
 
@@ -169,21 +165,6 @@ return (
         <TextInput style={styles.input} placeholder="Email" value={delEmail} onChangeText={setDelEmail} />
         <TextInput style={styles.input} placeholder="Phone Number" value={delPhone} onChangeText={setDelPhone} />
 
-        {/* VEHICLE */}
-        <Text style={styles.label}>Vehicle Type</Text>
-        <View style={styles.vehicleRow}>
-          {['Motorcycle', 'Car', 'Bicycle'].map(v => (
-            <TouchableOpacity
-              key={v}
-              style={[styles.vBtn, delVehicle === v && styles.vBtnActive]}
-              onPress={() => setDelVehicle(v)}
-            >
-              <Text style={[styles.vText, delVehicle === v && styles.vTextActive]}>
-                {v.toUpperCase()}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
 <Text style={styles.label}>Role</Text>
 
 <View style={styles.vehicleRow}>
@@ -273,7 +254,7 @@ return (
   ROLE: {(item.role || 'deliverer').toUpperCase()}
 </Text>
               <Text style={styles.delDetail}>
-                {item.phoneNumber || item.phone_number || '--'} • {String(item.vehicleType || item.vehicle_type || 'Motorcycle').toUpperCase()}
+                {item.phoneNumber || item.phone_number || '--'}
               </Text>
             </View>
           </View>
